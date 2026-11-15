@@ -46,6 +46,7 @@ extern const struct backend backend_vc4;
 
 // Dumb / generic drivers
 extern const struct backend backend_evdi;
+extern const struct backend backend_exynos;
 extern const struct backend backend_marvell;
 extern const struct backend backend_mediatek;
 extern const struct backend backend_meson;
@@ -77,7 +78,7 @@ static const struct backend *drv_backend_list[] = {
 #ifdef DRV_XE
 	&backend_xe,
 #endif
-	&backend_evdi,	    &backend_komeda,	&backend_marvell, &backend_mediatek,
+	&backend_exynos,	&backend_evdi,	    &backend_komeda,	&backend_marvell, &backend_mediatek,
 	&backend_meson,	    &backend_nouveau,	&backend_radeon,  &backend_rockchip,
 	&backend_sun4i_drm, &backend_synaptics, &backend_udl,	  &backend_virtgpu,
 	&backend_vkms,	    &backend_mock
@@ -106,6 +107,13 @@ static const struct backend *drv_get_backend(int fd)
 	for (i = 0; i < ARRAY_SIZE(drv_backend_list); i++) {
 		const struct backend *b = drv_backend_list[i];
 		if (!strcmp(drm_version->name, b->name)) {
+			/*
+			 * exynos-drm has a render node, but the dumb backend cannot use it:
+			 * DRM_IOCTL_MODE_CREATE_DUMB is not DRM_RENDER_ALLOW.  Skip the render
+			 * node so that init_try_nodes() falls through to the card node.
+			 */
+			if (b == &backend_exynos && drmGetNodeTypeFromFd(fd) == DRM_NODE_RENDER)
+				continue;
 			drmFreeVersion(drm_version);
 			return b;
 		}
