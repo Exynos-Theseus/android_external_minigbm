@@ -145,6 +145,15 @@ struct driver *drv_create(int fd, const struct backend *backend)
 	if (!drv->backend)
 		goto free_driver;
 
+	/*
+	 * exynos-drm: the dumb backend uses the card node, and the first process that opens
+	 * a card node becomes its DRM master.  The allocator service starts before the
+	 * composer, so drm_hwcomposer could not get master and fell back to a headless
+	 * display.  Dumb buffers do not need master: give it up.
+	 */
+	if (drv->backend == &backend_exynos && drmIsMaster(fd))
+		drmDropMaster(fd);
+
 	if (pthread_mutex_init(&drv->buffer_table_lock, NULL))
 		goto free_driver;
 
