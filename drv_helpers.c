@@ -383,7 +383,13 @@ int drv_dumb_bo_create_ex(struct bo *bo, uint32_t width, uint32_t height, uint32
 	} else {
 		/* Align for llvmpipe 64-byte tile size for dumb_driver */
 		aligned_width = ALIGN(aligned_width, MESA_LLVMPIPE_TILE_SIZE);
-		aligned_height = ALIGN(aligned_height, MESA_LLVMPIPE_TILE_SIZE);
+		/*
+		 * A buffer of one row is a byte array (a camera JPEG buffer, BLOB, is
+		 * maxJpegSize x 1), never a texture.  Aligning its height would make it
+		 * 64 times larger: a 5 MiB JPEG buffer became a 328 MiB allocation.
+		 */
+		if (aligned_height > 1)
+			aligned_height = ALIGN(aligned_height, MESA_LLVMPIPE_TILE_SIZE);
 		create_dumb.bpp = layout_from_format(format)->bytes_per_pixel[0] * 8;
 	}
 	create_dumb.width = aligned_width;
