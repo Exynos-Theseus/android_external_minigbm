@@ -402,7 +402,25 @@ int drv_dumb_bo_create_ex(struct bo *bo, uint32_t width, uint32_t height, uint32
 		return -errno;
 	}
 
-	drv_bo_from_format(bo, create_dumb.pitch, 1, height, format);
+	if (format == DRM_FORMAT_NV12 && (use_flags & BO_USE_HW_VIDEO_ENCODER)) {
+		/*
+		 * Video encoders that address planes in 2 KiB units (Samsung MFC v5)
+		 * need the chroma plane on a 2 KiB boundary.  stride * height is not
+		 * always one (1920x1080), so pad the luma plane when the padded
+		 * planes still fit in the buffer.  Users must take the plane
+		 * offsets from the buffer's metadata, not compute them.
+		 */
+		uint32_t padding[DRV_MAX_PLANES] = { 0 };
+		uint64_t luma = (uint64_t)create_dumb.pitch * height;
+		uint64_t chroma = (uint64_t)create_dumb.pitch * DIV_ROUND_UP(height, 2);
+
+		padding[0] = ALIGN(luma, 2048) - luma;
+		if (luma + padding[0] + chroma > create_dumb.size)
+			padding[0] = 0;
+		drv_bo_from_format_and_padding(bo, create_dumb.pitch, 1, height, format, padding);
+	} else {
+		drv_bo_from_format(bo, create_dumb.pitch, 1, height, format);
+	}
 
 	bo->handle.u32 = create_dumb.handle;
 
